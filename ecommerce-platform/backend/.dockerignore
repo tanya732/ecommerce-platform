@@ -1,0 +1,7 @@
+target/
+logs/
+*.iml
+.idea/
+.git/
+.gitignore
+README.md

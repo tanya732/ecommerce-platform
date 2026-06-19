@@ -1,0 +1,6 @@
+# Everything for this app lives in one namespace so it's easy to apply, inspect,
+# and tear down as a unit (kubectl delete namespace ecommerce).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ecommerce

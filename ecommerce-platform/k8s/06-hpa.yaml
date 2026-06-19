@@ -1,0 +1,47 @@
+# HorizontalPodAutoscaler — the headline of Phase 6.
+#
+# The HPA watches a metric (here: average CPU utilization across backend pods)
+# and adjusts the Deployment's replica count to keep it near a target. More load
+# → CPU climbs → HPA adds pods; load subsides → HPA removes them. This is only
+# safe because the backend is stateless (shared state lives in Redis/Postgres/
+# Kafka), so any pod can serve any request.
+#
+# Prereq: metrics-server must be installed so the HPA can read pod CPU
+# (minikube: `minikube addons enable metrics-server`).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend
+  namespace: ecommerce
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: backend
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          # Target 60% of each pod's CPU *request* (250m). When the fleet-wide
+          # average exceeds this, the HPA scales out. Utilization is usage/request,
+          # which is why 03-backend sets a request.
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    # Tunable scaling dynamics. Scale up fast (respond to load), scale down slow
+    # (avoid flapping when traffic is bursty).
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Percent
+          value: 100        # allow doubling
+          periodSeconds: 30
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1          # remove at most 1 pod per minute
+          periodSeconds: 60

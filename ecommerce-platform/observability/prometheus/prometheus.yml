@@ -1,0 +1,24 @@
+# Prometheus scrape configuration (Phase 5).
+#
+# Prometheus is PULL-based: it periodically GETs each target's metrics endpoint
+# rather than receiving pushes. Here it scrapes the Spring Boot app's Micrometer
+# endpoint and itself.
+global:
+  scrape_interval: 5s        # how often to pull (5s is fine for a dev box)
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: ecommerce-backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      # The backend runs on the HOST (mvn spring-boot:run), not in compose, so
+      # from inside the Prometheus container we reach it via host.docker.internal.
+      # If you containerize the backend in Phase 6, change this to the service
+      # name (e.g. backend:8080).
+      - targets: ["host.docker.internal:8080"]
+        labels:
+          application: ecommerce-backend
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

@@ -1,0 +1,12 @@
+# Tell Grafana to load any dashboard JSON it finds in the mounted folder.
+apiVersion: 1
+
+providers:
+  - name: ecommerce
+    orgId: 1
+    folder: ""
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

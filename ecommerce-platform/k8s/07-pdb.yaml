@@ -1,0 +1,15 @@
+# PodDisruptionBudget: during VOLUNTARY disruptions (node drain for an upgrade,
+# cluster autoscaler removing a node), keep at least one backend pod serving.
+# This stops a drain from taking the whole service down even while the HPA could
+# otherwise allow it. It does not protect against involuntary loss (a node
+# crashing) — that's what running >1 replica is for.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: backend
+  namespace: ecommerce
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: backend

@@ -1,0 +1,88 @@
+# The Spring Boot backend: a stateless Deployment we can scale horizontally.
+# Everything that used to be in-process state (sessions, locks, rate-limit
+# buckets, cache) was pushed to Redis in earlier phases precisely so multiple
+# replicas can run safely behind one Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: ecommerce
+  labels: { app: backend }
+spec:
+  # Start at 2 for availability; the HPA (06-hpa) scales this between 2 and 10.
+  replicas: 2
+  selector:
+    matchLabels: { app: backend }
+  template:
+    metadata:
+      labels: { app: backend }
+      annotations:
+        # Let a Prometheus running in-cluster discover and scrape each pod.
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/actuator/prometheus"
+        prometheus.io/port: "8080"
+    spec:
+      containers:
+        - name: backend
+          # Built from backend/Dockerfile. :local works with a locally-loaded
+          # image (e.g. `minikube image load`/`kind load`); swap for a registry
+          # path in a real deploy.
+          image: ecommerce-backend:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: backend-config
+            - secretRef:
+                name: backend-secrets
+          # Resource requests/limits are REQUIRED for CPU-based autoscaling: the
+          # HPA computes utilization as usage / request. Without a request there's
+          # no denominator and the HPA can't act.
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+          # Liveness: is the app deadlocked? If this fails, kill+restart the pod.
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 45
+            periodSeconds: 10
+            failureThreshold: 3
+          # Readiness: is the app ready for traffic (DB/Redis/Kafka reachable)?
+          # If this fails, the pod is pulled OUT of the Service endpoints but not
+          # restarted — so a warming-up or briefly-degraded pod gets no requests.
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 3
+          # Startup probe guards a slow JVM boot: liveness/readiness don't start
+          # counting failures until this passes, so cold starts aren't killed.
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: ecommerce
+spec:
+  # ClusterIP: reachable only inside the cluster. The frontend's nginx proxies
+  # to http://backend:8080; external traffic comes via the Ingress.
+  selector: { app: backend }
+  ports:
+    - port: 8080
+      targetPort: 8080

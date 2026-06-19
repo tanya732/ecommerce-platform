@@ -1,0 +1,35 @@
+# Non-secret configuration injected into the backend as environment variables.
+# These mirror the ${...} placeholders in application.yml. Splitting config
+# (ConfigMap) from credentials (Secret) is the standard 12-factor split.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: ecommerce
+data:
+  # Each value points at a Service DNS name inside the cluster (service.namespace
+  # is resolvable; same-namespace short names work too).
+  DB_URL: "jdbc:postgresql://postgres:5432/ecommerce"
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+  MONGO_URI: "mongodb://mongodb:27017/ecommerce_read"
+  KAFKA_BOOTSTRAP: "kafka:9092"
+  ZIPKIN_ENDPOINT: "http://zipkin:9411/api/v2/spans"
+  # Sample fewer traces under real load than we did in dev.
+  TRACE_SAMPLE_PROB: "0.1"
+---
+# Secrets hold sensitive values. NOTE: this is base64, NOT encryption — anyone
+# with read access to the Secret can decode it. For a learning cluster that's
+# fine; production would use sealed-secrets / external secret stores / KMS.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: backend-secrets
+  namespace: ecommerce
+type: Opaque
+stringData:
+  # stringData lets us write plaintext; Kubernetes base64-encodes it on apply.
+  DB_USER: "ecommerce"
+  DB_PASSWORD: "ecommerce"
+  # Must be >= 32 bytes for HS256. Override per-environment in a real deploy.
+  JWT_SECRET: "prod-please-change-me-to-a-real-32byte-secret!!"

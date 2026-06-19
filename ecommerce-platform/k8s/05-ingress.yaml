@@ -1,0 +1,35 @@
+# Single external entrypoint. The Ingress controller (e.g. ingress-nginx) routes
+# by path: API calls go to the backend Service, everything else to the frontend.
+# This is how the whole app is reachable on one host/origin in the cluster.
+#
+# Prereq: an ingress controller must be installed (minikube: `minikube addons
+# enable ingress`; kind: deploy ingress-nginx). Add `127.0.0.1 ecommerce.local`
+# to /etc/hosts (or use the controller's external IP).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ecommerce
+  namespace: ecommerce
+  # No rewrite-target: the backend serves paths under /api/** and the frontend
+  # expects its own paths, so we forward the original URI unchanged.
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: ecommerce.local
+      http:
+        paths:
+          # Order matters: the more specific /api prefix is matched before /.
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

@@ -1,0 +1,31 @@
+# Filebeat config (Phase 5). Filebeat is a lightweight log shipper: it tails
+# files and forwards each line to Elasticsearch. Because the backend already
+# writes structured JSON (logback-spring.xml → LogstashEncoder), we ask Filebeat
+# to parse each line as JSON so the fields (level, logger, traceId, service,
+# stack_trace) land as real Elasticsearch fields rather than one opaque string.
+
+filebeat.inputs:
+  - type: filestream
+    id: app-json-logs
+    paths:
+      # Mounted from ./backend/logs in docker-compose.
+      - /var/log/app/app.json
+    parsers:
+      - ndjson:
+          target: ""           # promote JSON keys to the top level of the event
+          add_error_key: true
+          overwrite_keys: true
+
+output.elasticsearch:
+  hosts: ["http://elasticsearch:9200"]
+  # Daily index so old logs are easy to curate/drop.
+  index: "ecommerce-logs-%{+yyyy.MM.dd}"
+
+# Custom index name requires a matching template + disabling the default ILM.
+setup.ilm.enabled: false
+setup.template.name: "ecommerce-logs"
+setup.template.pattern: "ecommerce-logs-*"
+
+# We manage the Kibana data view manually (documented in phase-5), so no
+# dashboard setup here.
+setup.dashboards.enabled: false

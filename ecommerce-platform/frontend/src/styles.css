@@ -1,0 +1,66 @@
+:root { font-family: system-ui, sans-serif; color: #1a1a1a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f6f7f9; }
+
+.nav {
+  display: flex; gap: 1.25rem; align-items: center;
+  padding: 0.9rem 1.5rem; background: #111827; color: #fff;
+}
+.nav a { color: #cbd5e1; text-decoration: none; }
+.nav a:hover { color: #fff; }
+.brand { font-weight: 700; }
+.nav .spacer { margin-left: auto; }
+.nav .muted { color: #9ca3af; }
+
+.container { max-width: 960px; margin: 1.5rem auto; padding: 0 1rem; }
+
+.grid {
+  display: grid; gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+.card {
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
+  padding: 1rem; box-shadow: 0 1px 2px rgba(0,0,0,.04);
+}
+.card h3 { margin: 0 0 .25rem; }
+.muted { color: #6b7280; font-size: .9rem; }
+.price { font-weight: 700; color: #047857; }
+.row { display: flex; justify-content: space-between; align-items: center; }
+
+input[type=number] { width: 64px; margin-left: .5rem; padding: .25rem; }
+
+button.primary {
+  margin-top: 1.25rem; padding: .65rem 1.25rem; border: 0; border-radius: 8px;
+  background: #2563eb; color: #fff; font-weight: 600; cursor: pointer;
+}
+button.primary:hover { background: #1d4ed8; }
+
+.banner { padding: .75rem 1rem; border-radius: 8px; margin: 1rem 0; }
+.banner.success { background: #ecfdf5; color: #065f46; }
+.banner.error { background: #fef2f2; color: #991b1b; }
+
+.status { font-size: .8rem; padding: .15rem .5rem; border-radius: 999px; }
+.status.pending { background: #fef3c7; color: #92400e; }
+.status.confirmed { background: #dbeafe; color: #1e40af; }
+.status.shipped, .status.delivered { background: #d1fae5; color: #065f46; }
+.status.cancelled { background: #fee2e2; color: #991b1b; }
+
+button.link {
+  background: none; border: 0; color: inherit; cursor: pointer;
+  text-decoration: underline; padding: 0; font: inherit;
+}
+.nav button.link { color: #cbd5e1; }
+.nav button.link:hover { color: #fff; }
+
+.auth-card {
+  max-width: 380px; margin: 3rem auto; background: #fff;
+  border: 1px solid #e5e7eb; border-radius: 12px; padding: 1.75rem;
+  box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+.auth-card h1 { margin-top: 0; }
+.auth-card form { display: flex; flex-direction: column; gap: .9rem; }
+.auth-card label { display: flex; flex-direction: column; gap: .35rem; font-size: .9rem; }
+.auth-card input {
+  padding: .55rem .65rem; border: 1px solid #d1d5db; border-radius: 8px; font: inherit;
+}
+.auth-card button.primary { margin-top: .25rem; }

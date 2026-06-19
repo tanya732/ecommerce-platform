@@ -1,0 +1,131 @@
+spring:
+  application:
+    name: ecommerce-backend
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ecommerce}
+    username: ${DB_USER:ecommerce}
+    password: ${DB_PASSWORD:ecommerce}
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      # Fail fast if Redis is unreachable rather than hanging requests.
+      timeout: 2000ms
+      connect-timeout: 2000ms
+    mongodb:
+      uri: ${MONGO_URI:mongodb://localhost:27017/ecommerce_read}
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # acks=all → wait for the full in-sync replica set before considering a
+      # write durable. Combined with the outbox, this gives at-least-once.
+      acks: all
+      properties:
+        enable.idempotence: true   # producer-side dedupe of retried sends
+    consumer:
+      group-id: ecommerce-backend
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # Start from the beginning the first time this group sees a topic.
+      auto-offset-reset: earliest
+      # We commit offsets ourselves only after successful processing.
+      enable-auto-commit: false
+    listener:
+      # Manual ack mode: commit the offset only when the handler returns
+      # normally, so a crash mid-processing reprocesses rather than loses.
+      ack-mode: manual
+
+  cache:
+    type: redis
+    redis:
+      # Default TTL for cache entries; per-cache TTLs set in CacheConfig.
+      time-to-live: 600000  # 10 min
+      cache-null-values: false
+
+  jpa:
+    hibernate:
+      # Flyway owns the schema; Hibernate must never auto-create/alter it.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+    open-in-view: false  # avoid lazy-loading in the view layer; a common prod footgun
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+
+server:
+  port: 8080
+
+# Actuator + Micrometer (Phase 5 observability).
+management:
+  endpoints:
+    web:
+      exposure:
+        # prometheus  → scrape target for metrics
+        # metrics      → human-browsable metric list
+        # health/info  → liveness/readiness + build info
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+      # Expose liveness/readiness groups so Kubernetes probes (Phase 6) can use
+      # /actuator/health/liveness and /readiness.
+      probes:
+        enabled: true
+  metrics:
+    distribution:
+      # Publish histogram buckets so Prometheus/Grafana can compute latency
+      # percentiles (p95/p99) for HTTP and @Observed timers.
+      percentiles-histogram:
+        http.server.requests: true
+  observations:
+    key-values:
+      # Tag every metric/span with the app name so dashboards can filter by
+      # service when more instances run (Phase 6).
+      application: ecommerce-backend
+  tracing:
+    sampling:
+      # Sample 100% of requests in dev so every trace shows up in Zipkin. A
+      # production system samples a small fraction to control overhead.
+      probability: ${TRACE_SAMPLE_PROB:1.0}
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_ENDPOINT:http://localhost:9411/api/v2/spans}
+
+logging:
+  level:
+    org.hibernate.SQL: debug
+  pattern:
+    # Weave the trace/span ids into the console log line so a log and its trace
+    # in Zipkin can be cross-referenced. The JSON file appender (logback-spring)
+    # carries the same ids as structured fields for Elasticsearch/Kibana.
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
+
+# Phase 4 — security & rate limiting.
+app:
+  security:
+    jwt:
+      # HS256 signing secret. MUST be overridden via env in any real deployment;
+      # this default exists only so local dev works out of the box. Min 32 bytes
+      # for HS256.
+      secret: ${JWT_SECRET:dev-only-secret-change-me-please-32bytes-min!!}
+      # Access token lifetime. Short-lived by design; refresh tokens are noted
+      # as a follow-up in the docs.
+      access-token-ttl-minutes: ${JWT_TTL_MIN:60}
+      issuer: learn-commerce
+  ratelimit:
+    # Token-bucket: each client refills `capacity` tokens every `refill-period`.
+    # Anonymous clients (by IP) get a tighter bucket than authenticated users.
+    authenticated:
+      capacity: 100
+      refill-period-seconds: 60
+    anonymous:
+      capacity: 20
+      refill-period-seconds: 60

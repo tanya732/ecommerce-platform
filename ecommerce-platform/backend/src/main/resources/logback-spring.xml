@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Phase 5 logging config.
+
+  Two appenders:
+    CONSOLE - human-readable, for local dev. Includes the traceId/spanId so you
+              can copy an id straight into Zipkin.
+    JSON    - one JSON object per line, written to logs/app.json. This is the
+              machine-readable stream Filebeat tails and ships to Elasticsearch,
+              where Kibana indexes it. Structured fields (level, logger, traceId,
+              thread, stack traces) become queryable instead of being buried in a
+              free-text message.
+
+  WHY STRUCTURED LOGS? Grepping plain text doesn't scale across many instances.
+  JSON logs let you filter/aggregate in Kibana ("show ERRORs for traceId=… on
+  service=ecommerce-backend"), and the traceId ties a log line to its trace.
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <springProperty scope="context" name="appName" source="spring.application.name" defaultValue="ecommerce-backend"/>
+
+    <!-- Human-readable console with trace context. -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %5p [%X{traceId:-},%X{spanId:-}] %-40.40logger{39} : %m%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- Structured JSON to a rolling file for the ELK pipeline. -->
+    <appender name="JSON" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/app.json</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>logs/app-%d{yyyy-MM-dd}.%i.json</fileNamePattern>
+            <maxFileSize>10MB</maxFileSize>
+            <maxHistory>7</maxHistory>
+            <totalSizeCap>200MB</totalSizeCap>
+        </rollingPolicy>
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <!-- Stamp every line with the service name and pull MDC (traceId,
+                 spanId) in as first-class fields. -->
+            <customFields>{"service":"${appName}"}</customFields>
+            <includeMdcKeyName>traceId</includeMdcKeyName>
+            <includeMdcKeyName>spanId</includeMdcKeyName>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="JSON"/>
+    </root>
+</configuration>

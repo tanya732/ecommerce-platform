@@ -1,0 +1,17 @@
+# Apply everything in order with one command:  kubectl apply -k k8s/
+# (kustomize applies resources, and the numeric filename prefixes keep the
+# dependency order obvious to a human reader.)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ecommerce
+
+resources:
+  - 00-namespace.yaml
+  - 01-config.yaml
+  - 02-infra.yaml
+  - 03-backend.yaml
+  - 04-frontend.yaml
+  - 05-ingress.yaml
+  - 06-hpa.yaml
+  - 07-pdb.yaml
